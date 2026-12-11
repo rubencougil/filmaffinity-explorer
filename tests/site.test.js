@@ -344,6 +344,36 @@ test('annual top stays usable without storage and never exports a stale poster r
 });
 
 for (const directory of ['public', 'dist']) {
+  test(`${directory} keeps header geometry stable across data pages at every breakpoint`, async () => {
+    const reference = new Map();
+    for (const file of ['index.html', 'watch-next.html', 'affinity.html', 'stats.html', 'top.html']) {
+      const { page, errors } = await openPage(file, { directory });
+      try {
+        await waitForRecoveredView(page);
+        for (const width of [390, 761, 920, 1120, 1121, 1280]) {
+          await page.setViewportSize({ width, height: 844 });
+          assert.equal(await page.locator('.topbar input[type="search"]').count(), 0);
+          for (const expanded of width <= 760 ? [false, true] : [false]) {
+            if (expanded) await page.locator('#nav-menu-toggle').click();
+            const layout = await page.locator('.topbar').evaluate((header) => {
+              const elements = [header, ...header.querySelectorAll('.brand-mark, .top-links a, #global-user-selector, #nav-menu-toggle')];
+              return elements.filter((element) => element.getClientRects().length).map((element) => {
+                const { x, y, width, height } = element.getBoundingClientRect();
+                return [x, y, width, height].map(Math.round);
+              });
+            });
+            const key = `${width}:${expanded}`;
+            if (!reference.has(key)) reference.set(key, layout);
+            assert.deepEqual(layout, reference.get(key), `${file} at ${width}px, menu open: ${expanded}`);
+            assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+            if (expanded) await page.keyboard.press('Escape');
+          }
+        }
+        assert.deepEqual(errors, []);
+      } finally { await page.close(); }
+    }
+  });
+
   test(`${directory} aligns header branding, navigation and controls in a single desktop row`, async () => {
     for (const file of ['index.html', 'watch-next.html', 'affinity.html', 'stats.html', 'sync.html', 'top.html']) {
       const { page, errors } = await openPage(file, { directory });
@@ -1371,7 +1401,7 @@ const browsePages = [
 
 for (const { file, prefix, card, results, sort } of browsePages) {
   for (const directory of ['public', 'dist']) {
-    test(`${directory}/${file} keeps header search and all filters reachable on short screens`, async () => {
+    test(`${directory}/${file} keeps contextual search and all filters reachable on short screens`, async () => {
       const { page, errors } = await openPage(file, { directory });
       try {
         await page.waitForSelector(card);
@@ -1379,15 +1409,11 @@ for (const { file, prefix, card, results, sort } of browsePages) {
         for (const width of [390, 761, 1121, 1280]) {
           await page.setViewportSize({ width, height: 480 });
           if (width <= 760) await page.locator('#mobile-filter-toggle').click();
-          const search = page.locator(`.topbar #${prefix}search-input`);
+          const search = page.locator(`#results-section .view-search #${prefix}search-input`);
           assert.equal(await search.count(), 1);
           assert(await search.isVisible());
           assert(await search.getAttribute('aria-label'));
-          assert.equal((await page.locator('.topbar-search-field').textContent()).trim(), '');
-          if (width > 1120) {
-            assert(await search.evaluate((input) =>
-              input.getBoundingClientRect().right <= document.getElementById('top-nav').getBoundingClientRect().left));
-          }
+          assert.equal(await page.locator('.topbar input[type="search"]').count(), 0);
           assert(await page.locator('#filter-sidebar').evaluate((sidebar) =>
             [...sidebar.querySelectorAll('select, .toggle-field, button')].every((control) =>
               control.getBoundingClientRect().right <= sidebar.getBoundingClientRect().right &&
@@ -1399,9 +1425,11 @@ for (const { file, prefix, card, results, sort } of browsePages) {
             return rect.top >= document.querySelector('.topbar').getBoundingClientRect().bottom &&
               rect.bottom <= window.innerHeight;
           }));
+          await search.scrollIntoViewIfNeeded();
           assert(await search.evaluate((input) => {
             const rect = input.getBoundingClientRect();
-            return rect.top >= 0 && rect.bottom <= window.innerHeight;
+            return rect.top >= document.querySelector('.topbar').getBoundingClientRect().bottom &&
+              rect.bottom <= window.innerHeight;
           }));
           await search.fill('No matching title');
           assert.equal(await page.locator(card).count(), 0);

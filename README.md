@@ -172,7 +172,9 @@ subirla manualmente. No requiere conectar cuentas ni publica automáticamente.
 Biblioteca y Qué ver guardan la búsqueda y los filtros en la URL para compartirlos,
 marcarlos como favoritos o recuperarlos al recargar. Por ejemplo:
 `index.html?userName=Usuario&q=amelie&year=2001&minRating=8`.
-«Búsqueda rápida» está en la cabecera y filtra la vista actual. Los filtros
+La búsqueda está dentro del panel de resultados de Biblioteca y Qué ver y filtra
+solo esa vista. La cabecera mantiene la misma navegación y selector de usuario,
+sin buscador, al cambiar de página. Mi top anual conserva su búsqueda en el editor. Los filtros
 laterales se desplazan con la página para poder acceder a todos en pantallas bajas.
 Biblioteca permite repetir `year` para seleccionar varios años. Los valores no
 válidos se descartan y los filtros predeterminados se omiten de la URL.

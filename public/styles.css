@@ -406,7 +406,7 @@ textarea:hover {
 
 .topbar-inner {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) 170px;
   align-items: center;
   gap: 8px 16px;
   min-height: 64px;
@@ -456,6 +456,7 @@ textarea:hover {
 }
 
 .top-links a {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -467,6 +468,7 @@ textarea:hover {
   font-size: 0.9rem;
   font-weight: 700;
   letter-spacing: -0.01em;
+  white-space: nowrap;
   transition: background 140ms ease, color 140ms ease, border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
 }
 
@@ -486,9 +488,11 @@ textarea:hover {
 
 .top-links a.is-active::after {
   content: "";
+  position: absolute;
+  top: calc(50% - 2.5px);
+  right: 4px;
   width: 5px;
   height: 5px;
-  margin-left: 8px;
   border-radius: 50%;
   background: var(--fa-accent);
   box-shadow: 0 0 0 3px var(--fa-accent-soft);
@@ -499,22 +503,6 @@ textarea:hover {
   align-items: center;
   gap: 8px;
   justify-self: end;
-}
-
-.topbar-inner.has-header-search {
-  grid-template-columns: auto minmax(160px, 260px) auto minmax(0, 1fr);
-}
-
-.topbar-inner.has-header-search .topbar-controls {
-  justify-self: end;
-}
-
-.topbar-search-field {
-  min-width: 0;
-}
-
-.topbar-search-field input::placeholder {
-  color: rgba(238, 241, 245, 0.68);
 }
 
 .field {
@@ -540,13 +528,14 @@ textarea:hover {
 
 .topbar-user-field {
   position: relative;
+  width: 170px;
   min-width: 170px;
   gap: 0;
 }
 
-.topbar-user-field select,
-.topbar-search-field input {
+.topbar-user-field select {
   height: 40px;
+  min-width: 170px;
   padding-top: 0.44rem;
   padding-bottom: 0.44rem;
   border-color: rgba(255, 255, 255, 0.14);
@@ -555,8 +544,13 @@ textarea:hover {
   box-shadow: none;
 }
 
-.topbar-user-field select {
-  min-width: 170px;
+.view-search {
+  margin-bottom: 20px;
+}
+
+.view-search input {
+  min-height: 48px;
+  background: #ffffff;
 }
 
 /* Page layout and shared surfaces */
@@ -1195,12 +1189,10 @@ textarea:hover {
 }
 
 .search-panel .results-meta {
-  padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--fa-accent) 16%, var(--fa-line));
-  border-radius: 14px;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.96), var(--fa-accent-faint)),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(246, 248, 253, 0.96));
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--fa-line);
+  font-size: 0.83rem;
+  font-weight: 550;
 }
 
 .search-panel .browse-user-bar {
@@ -1950,13 +1942,18 @@ textarea:hover {
 
 /* Responsive layouts */
 @media (max-width: 1120px) {
-  .topbar-inner.has-header-search {
-    grid-template-columns: auto minmax(160px, 1fr) auto;
+  .topbar-inner {
+    grid-template-columns: minmax(0, 1fr) 170px;
   }
 
-  .has-header-search .top-links {
+  .top-links {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+
+  .topbar-controls {
+    grid-column: 2;
+    grid-row: 1;
   }
 
   .library-layout {
@@ -1970,10 +1967,6 @@ textarea:hover {
 }
 
 @media (max-width: 920px) {
-  .topbar-inner {
-    grid-template-columns: auto 1fr auto;
-  }
-
   .top-links {
     justify-content: flex-start;
   }
@@ -2002,7 +1995,7 @@ textarea:hover {
   }
 
   .topbar-inner {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 40px;
     align-items: center;
     row-gap: 6px;
   }
@@ -2012,6 +2005,8 @@ textarea:hover {
   }
 
   .hamburger-button {
+    grid-column: 2;
+    grid-row: 1;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2062,6 +2057,7 @@ textarea:hover {
   .top-links {
     display: none;
     grid-column: 1 / -1;
+    grid-row: 3;
     width: 100%;
     justify-content: stretch;
     padding: 6px 0 0;
@@ -2079,35 +2075,9 @@ textarea:hover {
 
   .topbar-controls {
     grid-column: 1 / -1;
+    grid-row: 2;
     justify-self: stretch;
     width: 100%;
-  }
-
-  .topbar-inner.has-header-search {
-    grid-template-columns: minmax(0, 1fr) 80px 40px;
-    grid-template-areas:
-      "brand brand toggle"
-      "search user user";
-  }
-
-  .has-header-search .brand-block {
-    grid-area: brand;
-  }
-
-  .has-header-search .hamburger-button {
-    grid-area: toggle;
-  }
-
-  .has-header-search .topbar-search-field {
-    grid-area: search;
-  }
-
-  .has-header-search .topbar-controls {
-    grid-area: user;
-  }
-
-  .has-header-search .top-links {
-    grid-row: 3;
   }
 
   .topbar-user-field,

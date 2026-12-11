@@ -41,7 +41,7 @@
   <body class="home-page">
     <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
     <header class="topbar">
-      <div class="topbar-inner has-header-search">
+      <div class="topbar-inner">
         <div class="brand-block">
           <a class="brand-mark" href="index.html">FA Explorer</a>
         </div>
@@ -51,10 +51,6 @@
           <span class="hamburger-icon" aria-hidden="true"></span>
           <span class="hamburger-icon" aria-hidden="true"></span>
         </button>
-
-        <div class="topbar-search-field">
-          <input id="search-input" type="search" aria-label="Buscar en la biblioteca" placeholder="Buscar títulos…" />
-        </div>
 
         <nav class="top-links" id="top-nav" aria-label="Navegación principal">
           <a class="is-active" aria-current="page" data-nav-target="home" href="index.html">Biblioteca</a>
@@ -84,6 +80,13 @@
               <p class="panel-kicker">🎬 Explorar</p>
               <h1 id="results-title">Votaciones del usuario seleccionado</h1>
             </div>
+          </div>
+
+          <div class="view-search" role="search" aria-label="Buscar en la biblioteca">
+            <label class="field">
+              <span>Buscar en la biblioteca</span>
+              <input id="search-input" type="search" aria-label="Buscar en la biblioteca" placeholder="Busca una película por su título…" />
+            </label>
           </div>
 
           <div class="browse-user-bar">
