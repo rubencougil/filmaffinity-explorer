@@ -80,7 +80,7 @@ test('production output contains matching shards and points data-driven pages at
   for (const [pathname, contents] of buildLibraryAssets(source)) {
     assert.equal(fs.readFileSync(path.join(root, 'dist', pathname), 'utf8'), contents);
   }
-  for (const file of ['index.html', 'watch-next.html', 'affinity.html', 'stats.html']) {
+  for (const file of ['index.html', 'watch-next.html', 'affinity.html', 'stats.html', 'top.html']) {
     const html = fs.readFileSync(path.join(root, 'dist', file), 'utf8');
     assert.match(html, /href="data\/catalog\.json"[^>]*data-library-index/);
     assert.doesNotMatch(html, /href="data\/libraries\.json"/);

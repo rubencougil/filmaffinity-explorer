@@ -13,6 +13,7 @@ Web app to browse and analyze FilmAffinity ratings for one or more users.
 - Recomendaciones "Qué ver" por afinidad entre usuarios
 - Vista de Afinidad y Estadísticas
 - Modal de trailer (YouTube)
+- Mi top anual: selección y orden manual de 5 o 10 películas, imágenes para Stories y X
 - Deploy estático en GitHub Pages
 
 ## ⚙️ Configuración
@@ -119,7 +120,7 @@ npm run check
 npm test
 ```
 
-Los tests incluyen las cinco rutas estáticas, el build de producción, errores de carga,
+Los tests incluyen las seis rutas estáticas, el build de producción, errores de carga,
 datos sin nota, recomendaciones y trailers, navegación móvil, cambio de usuario y carga progresiva.
 También comprueban los archivos de datos generados, la equivalencia de la API
 estática, las descargas por vista y la recuperación tras fallos o cambios de despliegue.
@@ -144,6 +145,27 @@ del proxy externo; la compresión y la caché HTTP dependen del alojamiento.
 - `affinity.html` → Afinidad
 - `stats.html` → Estadísticas
 - `sync.html` → Instrucciones de sync local
+- `top.html` → Editor de tu top anual
+
+### Mi top anual
+
+Elige el año del top y selecciona manualmente 5 o 10 películas de la biblioteca
+del usuario activo. Se incluyen las del año elegido y del anterior (por ejemplo,
+2026 y 2025 para el top de 2026), para dar cabida a estrenos que llegan más tarde
+a España. Se muestra el año de FilmAffinity, sin inferir la fecha de estreno en España.
+Usa Subir, Bajar y Quitar para editar el orden; no depende de
+las notas. Puedes personalizar la firma. Los borradores se conservan en este
+navegador, por usuario, año y tamaño; no se sincronizan entre dispositivos.
+
+La vista previa es la misma composición que se descarga en JPG: 1080 × 1920 para
+Instagram Stories y 1600 × 1000 para X. La descarga se habilita al completar la
+selección y cargar los carteles. Si falla un cartel remoto, puedes reintentarlo;
+las películas que no tienen URL de cartel usan un marcador visible.
+
+En dispositivos compatibles se ofrece el menú nativo para compartir el archivo.
+No se garantiza que Instagram, Stories o X aparezcan como destinos: depende del
+navegador y las aplicaciones instaladas. Siempre puedes descargar la imagen y
+subirla manualmente. No requiere conectar cuentas ni publica automáticamente.
 
 ### Búsquedas y filtros
 
@@ -164,7 +186,7 @@ no contiene notas personales.
 
 ### Navegación y preferencias
 
-Las cuatro vistas de datos comparten la selección de usuario: tiene prioridad el
+Las cinco vistas de datos comparten la selección de usuario: tiene prioridad el
 usuario de la URL, después la preferencia guardada, el usuario predeterminado de la
 configuración y finalmente el primer usuario disponible. Los enlaces del menú y
 la marca conservan el usuario activo. Cambiar de usuario no borra los filtros de la
@@ -175,13 +197,13 @@ Si el navegador bloquea las preferencias locales o no permite guardarlas por fal
 de espacio, la aplicación sigue funcionando y conserva la selección mediante la
 URL. Se muestra un aviso en la consola, en lugar de impedir cargar la biblioteca.
 
-En las cinco páginas, el primer Tab muestra «Saltar al contenido principal».
+En las seis páginas, el primer Tab muestra «Saltar al contenido principal».
 Activarlo lleva el foco al contenido sin recorrer la cabecera; el menú identifica
 la vista actual con `aria-current="page"`.
 
 ### Recuperación de errores de carga
 
-Si falla la configuración o una biblioteca, las cuatro vistas de datos muestran
+Si falla la configuración o una biblioteca, las cinco vistas de datos muestran
 el error y un botón «Reintentar». La recuperación no recarga la página ni borra el
 usuario, los filtros o la comparación seleccionada. El botón también funciona con
 teclado y mantiene el foco en el estado de carga, sin devolverlo a la cabecera.

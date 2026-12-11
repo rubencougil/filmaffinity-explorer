@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <title>Mi top anual — FilmAffinity Explorer</title>
+    <meta name="description" content="Elige y ordena tus películas favoritas del año y crea una imagen para Instagram Stories y X." />
+    <meta name="theme-color" content="#f4f7fb" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="manifest" href="site.webmanifest" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="preload" href="data/libraries.json" as="fetch" crossorigin data-library-index />
+    <link rel="preconnect" href="https://images.weserv.nl" />
+  </head>
+  <body class="top-page">
+    <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-block"><a class="brand-mark" href="index.html">FA Explorer</a></div>
+        <button class="hamburger-button" id="nav-menu-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="top-nav">
+          <span class="hamburger-icon" aria-hidden="true"></span>
+          <span class="hamburger-icon" aria-hidden="true"></span>
+          <span class="hamburger-icon" aria-hidden="true"></span>
+        </button>
+        <nav class="top-links" id="top-nav" aria-label="Navegación principal">
+          <a data-nav-target="home" href="index.html">Biblioteca</a>
+          <a data-nav-target="watchnext" href="watch-next.html">Qué ver</a>
+          <a data-nav-target="affinity" href="affinity.html">Afinidad</a>
+          <a data-nav-target="stats" href="stats.html">Estadísticas</a>
+          <a class="is-active" aria-current="page" data-nav-target="top" href="top.html">Mi top anual</a>
+        </nav>
+        <div class="topbar-controls">
+          <label class="field topbar-user-field">
+            <select id="global-user-selector" aria-label="Usuario activo"></select>
+          </label>
+        </div>
+      </div>
+    </header>
+    <div class="page-shell">
+      <main id="main-content" class="top-studio" tabindex="-1">
+        <div class="top-intro">
+          <p class="panel-kicker">Tu año en cine</p>
+          <h1>Mi top de pelis del año</h1>
+          <p>Tu selección. Tu orden. Un top para compartir.</p>
+        </div>
+        <p id="top-load-status" class="status-text" role="status">Cargando biblioteca...</p>
+        <div class="top-studio-grid">
+          <section id="top-editor" class="panel top-editor" aria-labelledby="top-editor-title" aria-busy="true">
+            <h2 id="top-editor-title">Crea tu top anual</h2>
+            <fieldset id="top-settings" disabled>
+              <legend class="top-step">01 / Elige el año y el tamaño</legend>
+              <div class="top-fields">
+                <label class="field"><span>Año del top</span><select id="top-year"></select></label>
+                <label class="field"><span>Selección</span><select id="top-size"><option value="5">Top 5</option><option value="10">Top 10</option></select></label>
+              </div>
+              <label class="field"><span>Firma en la imagen</span><input id="top-author" maxlength="50" placeholder="Tu nombre (opcional)" /></label>
+            </fieldset>
+            <h3 class="top-step">02 / Selecciona tus películas</h3>
+            <p class="status-text">De tu biblioteca, del año elegido y del anterior, para incluir estrenos que llegan más tarde a España. El año mostrado es el de FilmAffinity; tú decides cuáles incluir y en qué orden.</p>
+            <label class="field"><span>Buscar película</span><input id="top-search" type="search" placeholder="Busca un título..." disabled /></label>
+            <div id="top-candidates" class="top-candidates" aria-label="Películas disponibles"></div>
+            <h3 class="top-step">03 / Dales tu orden</h3>
+            <p id="top-count" role="status">0 de 5 seleccionadas</p>
+            <ol id="top-selection" class="top-selection" aria-label="Tu ranking"></ol>
+            <p id="top-draft-status" class="status-text" role="status"></p>
+          </section>
+          <section class="panel top-preview-panel" aria-labelledby="top-preview-title">
+            <div class="top-preview-heading">
+              <div><p class="panel-kicker">El corte final</p><h2 id="top-preview-title">Vista previa</h2></div>
+              <label class="field"><span>Formato</span><select id="top-format"><option value="story">Instagram Story</option><option value="x">Post en X</option></select></label>
+            </div>
+            <p id="top-dimensions" class="status-text">1080 × 1920 px · Vertical 9:16</p>
+            <div class="top-canvas-stage"><canvas id="top-canvas" width="1080" height="1920" role="img" aria-label="Vista previa de tu top anual"></canvas></div>
+            <p id="top-export-status" class="status-text" role="status" aria-live="polite">Selecciona 5 películas para descargar la imagen.</p>
+            <div class="top-export-actions">
+              <button id="top-download" class="ghost-button top-download" type="button" disabled>Descargar imagen</button>
+              <button id="top-share" class="ghost-button" type="button" disabled hidden>Compartir imagen</button>
+              <button id="top-retry-images" class="ghost-button" type="button" hidden>Reintentar carteles</button>
+            </div>
+            <p class="status-text top-share-help">Descarga el JPG para subirlo a Stories o adjuntarlo en X. En móviles compatibles también puedes abrir el menú de compartir; las aplicaciones y el destino disponibles dependen del dispositivo. No se conectan cuentas ni se publica automáticamente.</p>
+          </section>
+        </div>
+      </main>
+    </div>
+    <footer class="site-footer"><div class="site-footer-inner"><p class="site-footer-line">Proyecto creado por <strong>Rubén Cougil</strong></p><a class="site-footer-link" href="https://ruben.cougil.com/" target="_blank" rel="noreferrer">ruben.cougil.com</a></div></footer>
+    <script src="theme.js" defer></script>
+    <script src="site-utils.js" defer></script>
+    <script src="static-data.js" defer></script>
+    <script src="top-artwork.js" defer></script>
+    <script src="top.js" defer></script>
+  </body>
+</html>

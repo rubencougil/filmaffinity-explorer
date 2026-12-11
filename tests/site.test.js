@@ -91,9 +91,261 @@ async function openStaticApi(options = {}) {
   return result;
 }
 
+const topFilms = Array.from({ length: 12 }, (_, index) => ({
+  title: `Película ${String(index + 1).padStart(2, '0')}`,
+  year: '2026',
+  url: `https://www.filmaffinity.com/es/film${1000 + index}.html`,
+  posterUrl: 'https://posters.test/poster.png',
+  rating: 10 - index % 8
+}));
+const topData = {
+  libraries: [
+    { userName: 'Active', ratings: [...topFilms, { title: 'Otro año', year: '2001' }] },
+    { userName: 'Peer A', ratings: topFilms.slice(0, 3) }
+  ]
+};
+const posterPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6Vn0AAAAASUVORK5CYII=', 'base64');
+
+async function openTop(options = {}) {
+  const result = await openPage('top.html', { data: topData, ...options });
+  await result.page.route(/https:\/\/(?:images\.weserv\.nl|posters\.test)\//, (route) =>
+    route.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: posterPng }));
+  await result.page.waitForFunction(() => !document.getElementById('top-settings').disabled);
+  return result;
+}
+
+async function selectTopFilms(page, count) {
+  for (let index = 0; index < count; index++) {
+    await page.getByRole('button', { name: `Añadir ${topFilms[index].title}`, exact: true }).click();
+  }
+}
+
+for (const directory of ['public', 'dist']) {
+  test(`${directory} annual top allows a year with only previous-year films`, async () => {
+    const currentYear = new Date().getFullYear();
+    const { page, errors } = await openPage('top.html', {
+      directory, query: `userName=Active&year=${currentYear}`,
+      data: { libraries: [{ userName: 'Active', ratings: topFilms.map((film) => ({
+        ...film, year: String(currentYear - 1)
+      })) }] }
+    });
+    try {
+      await page.waitForFunction(() => !document.getElementById('top-settings').disabled);
+      assert.equal(await page.locator('#top-year').inputValue(), String(currentYear));
+      assert.equal(await page.locator('.top-candidate').count(), topFilms.length);
+      await page.getByRole('button', { name: 'Añadir Película 01', exact: true }).click();
+      assert.match(await page.locator('#top-canvas').getAttribute('aria-label'), new RegExp(`Top 5 de ${currentYear}: 1. Película 01`));
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  });
+
+  test(`${directory} annual top keeps scroll position and keyboard focus when adding a film`, async () => {
+    const { page, errors } = await openTop({ directory });
+    try {
+      const button = page.getByRole('button', { name: 'Añadir Película 11', exact: true });
+      await button.scrollIntoViewIfNeeded();
+      assert(await page.locator('#top-candidates').evaluate((list) => list.scrollTop > 0));
+      await button.click();
+      assert(await page.locator('#top-candidates').evaluate((list) => list.scrollTop > 0));
+      assert(await page.locator('#top-candidates').evaluate((list) => list.contains(document.activeElement)));
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  });
+
+  test(`${directory} annual top retries the original poster through the CORS proxy`, async () => {
+    const { page, errors } = await openTop({
+      directory,
+      data: { libraries: topData.libraries.map((library) => ({
+        ...library, ratings: library.ratings.map((film) => ({
+          ...film, posterUrl: 'https://posters.test/poster-msmall.jpg'
+        }))
+      })) }
+    });
+    try {
+      const requested = [];
+      await page.route(/https:\/\/(?:images\.weserv\.nl|posters\.test)\//, (route) => {
+        const url = new URL(route.request().url());
+        requested.push(url.href);
+        return url.hostname === 'images.weserv.nl' && url.searchParams.get('url')?.endsWith('-msmall.jpg')
+          ? route.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: posterPng })
+          : route.abort();
+      });
+      await selectTopFilms(page, 5);
+      await page.waitForFunction(() => !document.getElementById('top-download').disabled ||
+        !document.getElementById('top-retry-images').hidden);
+      assert.equal(await page.locator('#top-download').isEnabled(), true);
+      assert(requested.some((url) => new URL(url).searchParams.get('url')?.endsWith('-msmall.jpg')));
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  });
+
+  test(`${directory} annual top includes the previous year without changing the top year or existing draft`, async () => {
+    const data = {
+      libraries: [{
+        userName: 'Active',
+        ratings: [
+          ...topFilms,
+          { title: 'Obsession', year: '2025', url: 'https://www.filmaffinity.com/es/film852705.html' },
+          { title: 'Demasiado antigua', year: '2024' },
+          { title: 'Del futuro', year: '2027' }
+        ]
+      }]
+    };
+    const { page, errors } = await openPage('top.html', {
+      directory, data, query: 'userName=Active&year=2026',
+      init: () => localStorage.setItem('fa-annual-top:["Active","2026","5"]', JSON.stringify({
+        selection: ['https://www.filmaffinity.com/es/film1000.html'], author: 'Mi firma'
+      }))
+    });
+    try {
+      await page.waitForFunction(() => !document.getElementById('top-settings').disabled);
+      assert.equal(await page.locator('#top-year').inputValue(), '2026');
+      assert.equal(await page.locator('#top-selection li').count(), 1);
+      assert.equal(await page.locator('#top-author').inputValue(), 'Mi firma');
+      assert.equal(await page.locator('.top-candidate').count(), 13);
+      assert.equal(await page.getByText('Obsession (2025)', { exact: true }).count(), 1);
+      assert.equal(await page.getByText('Película 01 (2026)', { exact: true }).count(), 1);
+      assert.doesNotMatch(await page.locator('#top-candidates').textContent(), /Demasiado antigua|Del futuro/);
+      await page.locator('#top-search').fill('obsession');
+      await page.getByRole('button', { name: 'Añadir Obsession', exact: true }).click();
+      assert.deepEqual(await page.locator('.top-selected-title').allTextContents(), ['01 / Película 01', '02 / Obsession']);
+      assert.match(await page.locator('#top-canvas').getAttribute('aria-label'), /Top 5 de 2026:.*Obsession/);
+      await page.locator('#top-year').selectOption('2025');
+      assert.equal(await page.locator('#top-selection li').count(), 0);
+      assert.equal(await page.getByText('Demasiado antigua (2024)', { exact: true }).count(), 1);
+      await page.locator('#top-year').selectOption('2026');
+      assert.deepEqual(await page.locator('.top-selected-title').allTextContents(), ['01 / Película 01', '02 / Obsession']);
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  });
+
+  test(`${directory} annual top preserves manual order and separate user/year/size drafts`, async () => {
+    const { page, errors, requests } = await openTop({ directory });
+    try {
+      await page.locator('#top-search').fill('PELICULA 02');
+      assert.equal(await page.locator('.top-candidate').count(), 1);
+      await page.getByRole('button', { name: 'Añadir Película 02', exact: true }).click();
+      await page.locator('#top-search').fill('');
+      await page.getByRole('button', { name: 'Añadir Película 01', exact: true }).click();
+      await page.getByRole('button', { name: 'Subir Película 01', exact: true }).click();
+      assert.deepEqual(await page.locator('.top-selected-title').allTextContents(), ['01 / Película 01', '02 / Película 02']);
+      await page.locator('#top-author').fill('Mi firma');
+      await page.reload();
+      await page.waitForFunction(() => document.querySelectorAll('#top-selection li').length === 2);
+      assert.equal(await page.locator('#top-author').inputValue(), 'Mi firma');
+      await page.locator('#top-year').selectOption('2001');
+      assert.equal(await page.locator('#top-selection li').count(), 0);
+      assert.match(await page.locator('#top-candidates').textContent(), /Otro año/);
+      await page.locator('#top-year').selectOption('2026');
+      assert.equal(await page.locator('#top-selection li').count(), 2);
+      await page.locator('#top-size').selectOption('10');
+      assert.equal(await page.locator('#top-selection li').count(), 0);
+      await page.locator('#top-size').selectOption('5');
+      assert.equal(await page.locator('#top-selection li').count(), 2);
+      await page.locator('#global-user-selector').selectOption('Peer A');
+      await page.waitForFunction(() => document.getElementById('top-load-status').textContent.includes('Biblioteca de Peer A'));
+      assert.equal(await page.locator('#top-selection li').count(), 0);
+      await page.locator('#global-user-selector').selectOption('Active');
+      await page.waitForFunction(() => document.querySelectorAll('#top-selection li').length === 2);
+      await page.getByRole('button', { name: 'Quitar Película 01', exact: true }).click();
+      assert.deepEqual(await page.locator('.top-selected-title').allTextContents(), ['01 / Película 02']);
+      if (directory === 'dist') assert(!requests.some((request) => request.includes('/comparisons/')));
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  });
+
+  test(`${directory} annual top exports real JPEGs in both formats and shares a file without account login`, async () => {
+    const { page, errors } = await openTop({ directory, init: () => {
+      Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ files }) => {
+        window.sharedImage = { name: files[0].name, type: files[0].type, size: files[0].size };
+        throw new DOMException('Cancelled', 'AbortError');
+      } });
+    } });
+    try {
+      await selectTopFilms(page, 5);
+      await page.waitForFunction(() => !document.getElementById('top-download').disabled);
+      assert.equal(await page.getByRole('button', { name: 'Añadir Película 06', exact: true }).isDisabled(), true);
+      for (const [format, width, height] of [['story', 1080, 1920], ['x', 1600, 1000]]) {
+        await page.locator('#top-format').selectOption(format);
+        await page.waitForFunction(() => !document.getElementById('top-download').disabled);
+        const downloaded = page.waitForEvent('download');
+        await page.locator('#top-download').click();
+        const file = await downloaded;
+        assert.equal(file.suggestedFilename(), `mi-top-5-2026-${format}.jpg`);
+        const bytes = await fs.readFile(await file.path());
+        assert.equal(bytes.subarray(0, 3).toString('hex'), 'ffd8ff');
+        const dimensions = await page.evaluate(async (data) => {
+          const bitmap = await createImageBitmap(new Blob([new Uint8Array(data)], { type: 'image/jpeg' }));
+          const result = [bitmap.width, bitmap.height];
+          bitmap.close();
+          return result;
+        }, [...bytes]);
+        assert.deepEqual(dimensions, [width, height]);
+      }
+      await page.locator('#top-share').click();
+      assert.match(await page.locator('#top-export-status').textContent(), /cancelado/);
+      const shared = await page.evaluate(() => window.sharedImage);
+      assert.equal(shared.type, 'image/jpeg');
+      assert.equal(shared.name, 'mi-top-5-2026-x.jpg');
+      assert(shared.size > 10000);
+      assert.equal(await page.locator('#top-download').isEnabled(), true);
+      await page.locator('#top-size').selectOption('10');
+      await selectTopFilms(page, 10);
+      await page.waitForFunction(() => !document.getElementById('top-download').disabled);
+      assert.match(await page.locator('#top-canvas').getAttribute('aria-label'), /10\. Película 10/);
+      await page.locator('#top-format').selectOption('story');
+      await page.waitForFunction(() => !document.getElementById('top-download').disabled);
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  });
+
+  test(`${directory} annual top recovers from poster errors and invalidates incomplete exports`, async () => {
+    const { page, errors } = await openTop({ directory });
+    try {
+      await page.route(/https:\/\/(?:images\.weserv\.nl|posters\.test)\//, (route) => route.abort());
+      await selectTopFilms(page, 5);
+      await page.locator('#top-retry-images').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('#top-download').isDisabled(), true);
+      await page.route(/https:\/\/(?:images\.weserv\.nl|posters\.test)\//, (route) =>
+        route.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: posterPng }));
+      await page.locator('#top-retry-images').click();
+      await page.waitForFunction(() => !document.getElementById('top-download').disabled);
+      await page.getByRole('button', { name: 'Quitar Película 01', exact: true }).click();
+      assert.equal(await page.locator('#top-download').isDisabled(), true);
+      await page.locator('#top-year').selectOption('2001');
+      await page.waitForFunction(() => document.getElementById('top-export-status').textContent.includes('Selecciona 5'));
+      assert.equal(await page.locator('#top-download').isDisabled(), true);
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  });
+}
+
+test('annual top stays usable without storage and never exports a stale poster render', async () => {
+  const { page, errors } = await openTop({ mobile: true, init: () => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError'); } });
+  } });
+  let release;
+  const waiting = new Promise((resolve) => { release = resolve; });
+  try {
+    await page.route(/https:\/\/(?:images\.weserv\.nl|posters\.test)\//, async (route) => {
+      await waiting;
+      await route.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: posterPng });
+    });
+    await selectTopFilms(page, 5);
+    await page.locator('#top-year').selectOption('2001');
+    release();
+    await page.waitForFunction(() => document.getElementById('top-canvas').getAttribute('aria-label').includes('2001'));
+    assert.equal(await page.locator('#top-download').isDisabled(), true);
+    assert.match(await page.locator('#top-draft-status').textContent(), /No se puede guardar/);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.deepEqual(errors, []);
+  } finally { release(); await page.close(); }
+});
+
 for (const directory of ['public', 'dist']) {
   test(`${directory} aligns header branding, navigation and controls in a single desktop row`, async () => {
-    for (const file of ['index.html', 'watch-next.html', 'affinity.html', 'stats.html', 'sync.html']) {
+    for (const file of ['index.html', 'watch-next.html', 'affinity.html', 'stats.html', 'sync.html', 'top.html']) {
       const { page, errors } = await openPage(file, { directory });
       try {
         for (const width of [1121, 1280]) {
@@ -116,7 +368,7 @@ for (const directory of ['public', 'dist']) {
     }
   });
 
-  for (const file of ['index.html', 'watch-next.html', 'affinity.html', 'stats.html', 'sync.html']) {
+  for (const file of ['index.html', 'watch-next.html', 'affinity.html', 'stats.html', 'sync.html', 'top.html']) {
     test(`${directory}/${file} loads under a deployment subpath`, async () => {
       const { page, errors } = await openPage(file, { directory, mobile: true });
       try {
@@ -140,7 +392,7 @@ for (const directory of ['public', 'dist']) {
 }
 
 for (const directory of ['public', 'dist']) {
-  for (const file of ['index.html', 'watch-next.html', 'affinity.html', 'stats.html', 'sync.html']) {
+  for (const file of ['index.html', 'watch-next.html', 'affinity.html', 'stats.html', 'sync.html', 'top.html']) {
     for (const mobile of [false, true]) {
       test(`${directory}/${file} supports keyboard skip navigation at ${mobile ? 'mobile' : 'desktop'} width`, async () => {
         const { page, errors } = await openPage(file, { directory, mobile });
@@ -398,13 +650,14 @@ const recoveryViews = [
   { file: 'index.html', status: '#import-status', content: '#results' },
   { file: 'watch-next.html', status: '#watch-next-status', content: '#watch-next-results' },
   { file: 'stats.html', status: '#stats-subtitle', content: '#stats-total-votes' },
-  { file: 'affinity.html', status: '#affinity-status', content: '#affinity-content' }
+  { file: 'affinity.html', status: '#affinity-status', content: '#affinity-content' },
+  { file: 'top.html', status: '#top-load-status', content: '#top-candidates' }
 ];
 
 async function waitForRecoveredView(page) {
   await page.waitForFunction(() =>
     document.getElementById('global-user-selector').options.length === 3 &&
-    !document.querySelector('.loading-block') && !document.querySelector('[role="alert"]'));
+    !document.querySelector('.loading-block, [aria-busy="true"]') && !document.querySelector('[role="alert"]'));
 }
 
 for (const directory of ['public', 'dist']) {

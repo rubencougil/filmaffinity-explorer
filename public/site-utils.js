@@ -33,7 +33,8 @@
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url);
 
     const targets = {
-      home: 'index.html', watchnext: 'watch-next.html', affinity: 'affinity.html', stats: 'stats.html'
+      home: 'index.html', watchnext: 'watch-next.html', affinity: 'affinity.html', stats: 'stats.html',
+      top: 'top.html'
     };
     const query = userName ? `?userName=${encodeURIComponent(userName)}` : '';
     document.querySelectorAll('[data-nav-target], .brand-mark').forEach((link) => {
